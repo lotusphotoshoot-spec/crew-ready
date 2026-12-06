@@ -1,0 +1,12 @@
+name = "crew-ready"
+main = "src/index.js"
+compatibility_date = "2026-12-06"
+
+[durable_objects]
+bindings = [
+  { name = "CREW_POLL", class_name = "CrewPoll" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CrewPoll"]
