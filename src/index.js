@@ -4,7 +4,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Buat polling baru
+    // =========================================
+    // BUAT POLLING BARU
+    // =========================================
     if (url.pathname === "/api/create" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
 
@@ -17,7 +19,9 @@ export default {
 
       await stub.fetch("https://internal/init", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json"
+        },
         body: JSON.stringify({
           event: {
             name: String(body.name),
@@ -34,7 +38,9 @@ export default {
       });
     }
 
-    // API polling
+    // =========================================
+    // API POLLING
+    // =========================================
     const api = url.pathname.match(
       /^\/api\/event\/([a-zA-Z0-9]+)\/(data|vote)$/
     );
@@ -50,7 +56,9 @@ export default {
       );
     }
 
-    // Halaman polling crew
+    // =========================================
+    // HALAMAN POLLING CREW
+    // =========================================
     if (/^\/e\/[a-zA-Z0-9]+$/.test(url.pathname)) {
       return new Response(APP_HTML, {
         headers: {
@@ -59,7 +67,9 @@ export default {
       });
     }
 
-    // Halaman admin
+    // =========================================
+    // HALAMAN ADMIN
+    // =========================================
     return new Response(ADMIN_HTML, {
       headers: {
         "content-type": "text/html; charset=UTF-8"
@@ -69,9 +79,9 @@ export default {
 };
 
 
-// ===============================
+// =========================================
 // DURABLE OBJECT
-// ===============================
+// =========================================
 
 export class CrewPoll {
   constructor(ctx) {
@@ -81,7 +91,9 @@ export class CrewPoll {
   async fetch(request) {
     const url = new URL(request.url);
 
-    // Inisialisasi event
+    // -----------------------------------------
+    // INISIALISASI EVENT
+    // -----------------------------------------
     if (url.pathname === "/init" && request.method === "POST") {
       const body = await request.json();
 
@@ -98,13 +110,17 @@ export class CrewPoll {
       return json({ ok: true });
     }
 
-    // Ambil data polling
+    // -----------------------------------------
+    // AMBIL DATA POLLING
+    // -----------------------------------------
     if (url.pathname === "/data") {
       const event = await this.storage.get("event");
 
       if (!event) {
         return json(
-          { error: "Event tidak ditemukan." },
+          {
+            error: "Event tidak ditemukan."
+          },
           404
         );
       }
@@ -122,7 +138,9 @@ export class CrewPoll {
       });
     }
 
-    // Simpan jawaban crew
+    // -----------------------------------------
+    // SIMPAN JAWABAN CREW
+    // -----------------------------------------
     if (
       url.pathname === "/vote" &&
       request.method === "POST"
@@ -136,7 +154,9 @@ export class CrewPoll {
         !["ready", "no"].includes(body.status)
       ) {
         return json(
-          { error: "Vote tidak valid." },
+          {
+            error: "Vote tidak valid."
+          },
           400
         );
       }
@@ -167,16 +187,18 @@ export class CrewPoll {
     }
 
     return json(
-      { error: "Not found" },
+      {
+        error: "Not found"
+      },
       404
     );
   }
 }
 
 
-// ===============================
+// =========================================
 // JSON HELPER
-// ===============================
+// =========================================
 
 function json(data, status = 200) {
   return new Response(
@@ -184,8 +206,7 @@ function json(data, status = 200) {
     {
       status,
       headers: {
-        "content-type":
-          "application/json; charset=UTF-8",
+        "content-type": "application/json; charset=UTF-8",
         "cache-control": "no-store"
       }
     }
@@ -193,9 +214,9 @@ function json(data, status = 200) {
 }
 
 
-// ===============================
+// =========================================
 // CSS
-// ===============================
+// =========================================
 
 const CSS = `
 * {
@@ -228,6 +249,26 @@ body {
   box-shadow: 0 7px 25px #0000000d;
 }
 
+.brand {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.brand-main {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: #667085;
+  margin-bottom: 2px;
+}
+
+.brand-title {
+  font-size: 32px;
+  font-weight: 950;
+  letter-spacing: 1px;
+  color: #111827;
+}
+
 h1 {
   margin: 0 0 8px;
   font-size: 28px;
@@ -250,6 +291,7 @@ input {
   border: 1px solid #d0d5dd;
   border-radius: 12px;
   font-size: 16px;
+  background: white;
 }
 
 button {
@@ -268,14 +310,27 @@ button {
   color: white;
 }
 
+.primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .ready {
   background: #dcfce7;
   color: #166534;
 }
 
+.ready.selected {
+  outline: 3px solid #22c55e;
+}
+
 .no {
   background: #fee2e2;
   color: #991b1b;
+}
+
+.no.selected {
+  outline: 3px solid #ef4444;
 }
 
 .person {
@@ -336,6 +391,14 @@ button {
   color: #667085;
 }
 
+.event-info {
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 14px;
+  line-height: 1.8;
+  margin-top: 14px;
+}
+
 .ok {
   margin-top: 15px;
   padding: 14px;
@@ -352,29 +415,85 @@ button {
   margin-top: 10px;
 }
 
+.whatsapp {
+  width: 100%;
+  background: #dcfce7;
+  color: #166534;
+  margin-top: 10px;
+}
+
+.open-link {
+  display: block;
+  text-align: center;
+  margin-top: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  color: #111827;
+}
+
+.loading {
+  text-align: center;
+  padding: 20px;
+  color: #667085;
+}
+
 @media(max-width:520px) {
+  body {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .brand-title {
+    font-size: 27px;
+  }
+
+  .person {
+    grid-template-columns: 1fr auto auto;
+    gap: 5px;
+  }
+
   .person button {
     padding: 10px 8px;
     font-size: 12px;
+  }
+
+  .meta {
+    gap: 5px;
+  }
+
+  .stat {
+    padding: 10px 5px;
+  }
+
+  .stat b {
+    font-size: 21px;
   }
 }
 `;
 
 
-// ===============================
+// =========================================
 // ADMIN PAGE
-// ===============================
+// =========================================
 
 const ADMIN_HTML = `
 <!doctype html>
 <html lang="id">
 
 <head>
-<meta charset="utf-8">
-<meta name="viewport"
-content="width=device-width,initial-scale=1">
 
-<title>Crew Ready</title>
+<meta charset="utf-8">
+
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+>
+
+<title>MAGICAL PROJECT - CREW READY</title>
 
 <style>
 ${CSS}
@@ -386,106 +505,162 @@ ${CSS}
 
 <main class="wrap">
 
-<div class="card">
+  <div class="card">
 
-<h1>🟢 Crew Ready</h1>
+    <div class="brand">
+      <div class="brand-main">MAGICAL PROJECT</div>
+      <div class="brand-title">CREW READY</div>
+    </div>
 
-<p>
-Buat polling ketersediaan crew,
-lalu kirim link-nya ke grup WhatsApp.
-</p>
+    <p>
+      Buat polling ketersediaan crew,
+      lalu kirim link-nya ke grup WhatsApp.
+    </p>
 
-<label>Nama event</label>
+    <label for="eventName">
+      Nama event
+    </label>
 
-<input
-id="name"
-value="Wedding"
->
+    <input
+      id="eventName"
+      value="Wedding"
+      autocomplete="off"
+    >
 
-<label>Tanggal</label>
+    <label for="eventDate">
+      Tanggal
+    </label>
 
-<input
-id="date"
-type="date"
->
+    <input
+      id="eventDate"
+      type="date"
+      value="2027-07-04"
+    >
 
-<label>Waktu</label>
+    <label for="eventTime">
+      Waktu
+    </label>
 
-<input
-id="time"
-value="06:00 s/d selesai"
->
+    <input
+      id="eventTime"
+      value="06:00 s/d selesai"
+      autocomplete="off"
+    >
 
-<label>Lokasi</label>
+    <label for="eventLocation">
+      Lokasi
+    </label>
 
-<input
-id="location"
-value="Bale Ageung Tasikmalaya"
->
+    <input
+      id="eventLocation"
+      value="Gd. Bale Ageung Tasikmalaya"
+      autocomplete="off"
+    >
 
-<button
-class="primary"
-onclick="create()"
->
-BUAT POLLING
-</button>
+    <button
+      id="createButton"
+      class="primary"
+      onclick="createPolling()"
+    >
+      BUAT POLLING
+    </button>
 
-<div id="result"></div>
+    <div id="result"></div>
 
-</div>
+  </div>
 
 </main>
-
 
 <script>
 
 let pollUrl = "";
 
-async function create() {
+async function createPolling() {
 
-  const data = {
-    name: name.value,
-    date: date.value,
-    time: time.value,
-    location: location.value
-  };
+  const eventName =
+    document.getElementById("eventName").value.trim();
+
+  const eventDate =
+    document.getElementById("eventDate").value;
+
+  const eventTime =
+    document.getElementById("eventTime").value.trim();
+
+  const eventLocation =
+    document.getElementById("eventLocation").value.trim();
+
+  const result =
+    document.getElementById("result");
+
+  const button =
+    document.getElementById("createButton");
 
   if (
-    !data.name ||
-    !data.date ||
-    !data.time ||
-    !data.location
+    !eventName ||
+    !eventDate ||
+    !eventTime ||
+    !eventLocation
   ) {
-    alert("Lengkapi semua data.");
+    alert("Lengkapi semua data event.");
     return;
   }
 
-  const response = await fetch(
-    "/api/create",
-    {
-      method: "POST",
-      headers: {
-        "content-type":
-          "application/json"
-      },
-      body: JSON.stringify(data)
+  button.disabled = true;
+  button.textContent = "MEMBUAT POLLING...";
+
+  result.innerHTML = "";
+
+  try {
+
+    const response = await fetch(
+      "/api/create",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          name: eventName,
+          date: eventDate,
+          time: eventTime,
+          location: eventLocation
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.url) {
+      throw new Error(
+        data.error || "Gagal membuat polling."
+      );
     }
-  );
 
-  const x = await response.json();
+    pollUrl = data.url;
 
-  if (x.url) {
+    const whatsappText =
+      "MAGICAL PROJECT - CREW READY\\n\\n" +
+      eventName + "\\n" +
+      "📅 " + formatDate(eventDate) + "\\n" +
+      "🕐 " + eventTime + "\\n" +
+      "📍 " + eventLocation + "\\n\\n" +
+      "Silakan isi ketersediaan crew di link berikut:\\n" +
+      data.url;
 
-    pollUrl = x.url;
+    const whatsappUrl =
+      "https://wa.me/?text=" +
+      encodeURIComponent(whatsappText);
 
     result.innerHTML = \`
       <div class="ok">
 
-        <b>Polling berhasil dibuat!</b>
+        <b>Polling berhasil dibuat! 🎉</b>
 
         <br><br>
 
-        \${x.url}
+        <div>
+          \${escapeHtml(data.url)}
+        </div>
 
         <button
           class="copy"
@@ -495,295 +670,65 @@ async function create() {
         </button>
 
         <a
+          class="open-link"
+          href="\${data.url}"
+        >
+          BUKA POLLING →
+        </a>
+
+        <a
+          class="whatsapp"
           style="
             display:block;
             text-align:center;
-            margin-top:12px;
-            font-weight:800
+            text-decoration:none;
+            padding:12px 14px;
+            border-radius:12px;
+            font-weight:800;
           "
-          href="\${x.url}"
+          href="\${whatsappUrl}"
+          target="_blank"
         >
-          BUKA POLLING →
+          KIRIM KE WHATSAPP
         </a>
 
       </div>
     \`;
 
-  } else {
+  } catch (error) {
 
-    result.textContent =
-      x.error || "Gagal membuat polling.";
+    result.innerHTML =
+      '<div style="margin-top:15px;color:#b42318;font-weight:700;">' +
+      escapeHtml(error.message) +
+      '</div>';
+
+  } finally {
+
+    button.disabled = false;
+    button.textContent = "BUAT POLLING";
 
   }
 }
 
 
-function copyLink() {
+async function copyLink() {
 
-  navigator.clipboard.writeText(
-    pollUrl
-  );
+  if (!pollUrl) return;
 
-  alert("Link berhasil disalin!");
-}
+  try {
 
-</script>
+    await navigator.clipboard.writeText(pollUrl);
 
-</body>
-</html>
-`;
+    alert("Link berhasil disalin!");
 
+  } catch {
 
-// ===============================
-// CREW POLLING PAGE
-// ===============================
-
-const APP_HTML = `
-<!doctype html>
-<html lang="id">
-
-<head>
-
-<meta charset="utf-8">
-
-<meta
-name="viewport"
-content="width=device-width,initial-scale=1"
->
-
-<title>Crew Ready</title>
-
-<style>
-${CSS}
-</style>
-
-</head>
-
-<body>
-
-<main class="wrap">
-
-<div class="card">
-
-<h1 id="title">
-Memuat...
-</h1>
-
-<div id="details"></div>
-
-</div>
-
-
-<div class="card">
-
-<div class="meta">
-
-<div class="stat">
-
-<b id="ready">0</b>
-
-<span class="small">
-READY
-</span>
-
-</div>
-
-
-<div class="stat">
-
-<b id="no">0</b>
-
-<span class="small">
-TIDAK
-</span>
-
-</div>
-
-
-<div class="stat">
-
-<b id="pending">0</b>
-
-<span class="small">
-BELUM JAWAB
-</span>
-
-</div>
-
-</div>
-
-
-<div id="list"></div>
-
-</div>
-
-
-<div class="card">
-
-<button
-class="copy"
-onclick="exportJpeg()"
->
-📸 EXPORT HASIL KE JPEG
-</button>
-
-</div>
-
-</main>
-
-
-<canvas
-id="canvas"
-style="display:none"
-></canvas>
-
-
-<script>
-
-const id =
-location.pathname
-.split("/")
-.pop();
-
-let current;
-
-
-async function load() {
-
-  const response =
-    await fetch(
-      "/api/event/" +
-      id +
-      "/data"
+    prompt(
+      "Salin link polling:",
+      pollUrl
     );
 
-  const x =
-    await response.json();
-
-  if (x.error) {
-
-    document.body.innerHTML =
-      "<div class='card'>" +
-      "<h1>Event tidak ditemukan</h1>" +
-      "</div>";
-
-    return;
   }
-
-  current = x;
-
-  title.textContent =
-    x.event.name;
-
-  details.innerHTML =
-    "📅 " +
-    formatDate(x.event.date) +
-    "<br>🕐 " +
-    escapeHtml(x.event.time) +
-    "<br>📍 " +
-    escapeHtml(x.event.location);
-
-
-  const count = {
-    ready: 0,
-    no: 0,
-    pending: 0
-  };
-
-
-  x.crew.forEach(person => {
-
-    count[
-      person.status || "pending"
-    ]++;
-
-  });
-
-
-  ready.textContent =
-    count.ready;
-
-  no.textContent =
-    count.no;
-
-  pending.textContent =
-    count.pending;
-
-
-  list.innerHTML =
-    x.crew.map(person => \`
-
-      <div class="person">
-
-        <div class="name">
-
-          <span
-            class="dot
-            \${
-              person.status === "ready"
-              ? "green"
-              : person.status === "no"
-              ? "red"
-              : ""
-            }"
-          ></span>
-
-          \${escapeHtml(person.name)}
-
-        </div>
-
-
-        <button
-          class="ready"
-          onclick="vote(
-            '\${person.name}',
-            'ready'
-          )"
-        >
-          🟢 READY
-        </button>
-
-
-        <button
-          class="no"
-          onclick="vote(
-            '\${person.name}',
-            'no'
-          )"
-        >
-          🔴 TIDAK
-        </button>
-
-      </div>
-
-    \`).join("");
-
-}
-
-
-async function vote(
-  name,
-  status
-) {
-
-  await fetch(
-    "/api/event/" +
-    id +
-    "/vote",
-    {
-      method: "POST",
-      headers: {
-        "content-type":
-          "application/json"
-      },
-      body: JSON.stringify({
-        name,
-        status
-      })
-    }
-  );
-
-  await load();
 }
 
 
@@ -819,13 +764,392 @@ function escapeHtml(value) {
 
 }
 
+</script>
+
+</body>
+</html>
+`;
+
+
+// =========================================
+// CREW POLLING PAGE
+// =========================================
+
+const APP_HTML = `
+<!doctype html>
+<html lang="id">
+
+<head>
+
+<meta charset="utf-8">
+
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+>
+
+<title>MAGICAL PROJECT - CREW READY</title>
+
+<style>
+${CSS}
+</style>
+
+</head>
+
+<body>
+
+<main class="wrap">
+
+  <div class="card">
+
+    <div class="brand">
+      <div class="brand-main">MAGICAL PROJECT</div>
+      <div class="brand-title">CREW READY</div>
+    </div>
+
+    <h1 id="title">
+      Memuat...
+    </h1>
+
+    <div
+      id="details"
+      class="event-info"
+    >
+      Memuat detail event...
+    </div>
+
+  </div>
+
+
+  <div class="card">
+
+    <div class="meta">
+
+      <div class="stat">
+        <b id="ready">0</b>
+        <span class="small">
+          READY
+        </span>
+      </div>
+
+      <div class="stat">
+        <b id="no">0</b>
+        <span class="small">
+          TIDAK
+        </span>
+      </div>
+
+      <div class="stat">
+        <b id="pending">0</b>
+        <span class="small">
+          BELUM JAWAB
+        </span>
+      </div>
+
+    </div>
+
+    <div id="list">
+      <div class="loading">
+        Memuat crew...
+      </div>
+    </div>
+
+  </div>
+
+
+  <div class="card">
+
+    <button
+      class="copy"
+      onclick="exportJpeg()"
+    >
+      📸 EXPORT HASIL KE JPEG
+    </button>
+
+  </div>
+
+</main>
+
+
+<canvas
+  id="canvas"
+  style="display:none"
+></canvas>
+
+
+<script>
+
+const id =
+  window.location.pathname
+    .split("/")
+    .pop();
+
+let current = null;
+
+
+// =========================================
+// LOAD DATA
+// =========================================
+
+async function load() {
+
+  try {
+
+    const response =
+      await fetch(
+        "/api/event/" +
+        encodeURIComponent(id) +
+        "/data"
+      );
+
+    const data =
+      await response.json();
+
+    if (!response.ok || data.error) {
+
+      document.body.innerHTML =
+        \`
+        <main class="wrap">
+          <div class="card">
+            <div class="brand">
+              <div class="brand-main">
+                MAGICAL PROJECT
+              </div>
+              <div class="brand-title">
+                CREW READY
+              </div>
+            </div>
+
+            <h1>Event tidak ditemukan</h1>
+
+            <p>
+              Link polling mungkin sudah tidak valid.
+            </p>
+          </div>
+        </main>
+        \`;
+
+      return;
+    }
+
+    current = data;
+
+    document.getElementById("title").textContent =
+      data.event.name;
+
+    document.getElementById("details").innerHTML =
+      "📅 " +
+      formatDate(data.event.date) +
+      "<br>🕐 " +
+      escapeHtml(data.event.time) +
+      "<br>📍 " +
+      escapeHtml(data.event.location);
+
+
+    const count = {
+      ready: 0,
+      no: 0,
+      pending: 0
+    };
+
+
+    data.crew.forEach(person => {
+
+      const status =
+        person.status || "pending";
+
+      count[status]++;
+
+    });
+
+
+    document.getElementById("ready").textContent =
+      count.ready;
+
+    document.getElementById("no").textContent =
+      count.no;
+
+    document.getElementById("pending").textContent =
+      count.pending;
+
+
+    document.getElementById("list").innerHTML =
+      data.crew
+        .map(person => {
+
+          const readySelected =
+            person.status === "ready"
+              ? "selected"
+              : "";
+
+          const noSelected =
+            person.status === "no"
+              ? "selected"
+              : "";
+
+          const dotClass =
+            person.status === "ready"
+              ? "green"
+              : person.status === "no"
+              ? "red"
+              : "";
+
+          return \`
+
+            <div class="person">
+
+              <div class="name">
+
+                <span
+                  class="dot \${dotClass}"
+                ></span>
+
+                \${escapeHtml(person.name)}
+
+              </div>
+
+              <button
+                class="ready \${readySelected}"
+                onclick="vote(
+                  '\${escapeJs(person.name)}',
+                  'ready'
+                )"
+              >
+                🟢 READY
+              </button>
+
+              <button
+                class="no \${noSelected}"
+                onclick="vote(
+                  '\${escapeJs(person.name)}',
+                  'no'
+                )"
+              >
+                🔴 TIDAK
+              </button>
+
+            </div>
+
+          \`;
+
+        })
+        .join("");
+
+  } catch (error) {
+
+    console.error(error);
+
+  }
+
+}
+
+
+// =========================================
+// VOTE
+// =========================================
+
+async function vote(name, status) {
+
+  try {
+
+    await fetch(
+      "/api/event/" +
+      encodeURIComponent(id) +
+      "/vote",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          name,
+          status
+        })
+      }
+    );
+
+    await load();
+
+  } catch (error) {
+
+    alert(
+      "Gagal menyimpan jawaban. Coba lagi."
+    );
+
+  }
+
+}
+
+
+// =========================================
+// FORMAT TANGGAL
+// =========================================
+
+function formatDate(value) {
+
+  return new Date(
+    value + "T00:00:00"
+  ).toLocaleDateString(
+    "id-ID",
+    {
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    }
+  );
+
+}
+
+
+// =========================================
+// SECURITY
+// =========================================
+
+function escapeHtml(value) {
+
+  return String(value)
+    .replace(
+      /[&<>"']/g,
+      character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[character])
+    );
+
+}
+
+
+function escapeJs(value) {
+
+  return String(value)
+    .replace(
+      /\\/g,
+      "\\\\"
+    )
+    .replace(
+      /'/g,
+      "\\'"
+    );
+
+}
+
+
+// =========================================
+// EXPORT JPEG
+// =========================================
 
 function exportJpeg() {
 
+  if (!current) {
+    alert("Data belum selesai dimuat.");
+    return;
+  }
+
   const canvas =
-    document.getElementById(
-      "canvas"
-    );
+    document.getElementById("canvas");
 
   const ctx =
     canvas.getContext("2d");
@@ -833,6 +1157,8 @@ function exportJpeg() {
   canvas.width = 1200;
   canvas.height = 850;
 
+
+  // Background
   ctx.fillStyle = "#ffffff";
 
   ctx.fillRect(
@@ -843,114 +1169,155 @@ function exportJpeg() {
   );
 
 
+  // Brand
+  ctx.fillStyle = "#667085";
+
+  ctx.font =
+    "bold 22px Arial";
+
+  ctx.fillText(
+    "MAGICAL PROJECT",
+    70,
+    65
+  );
+
+
   ctx.fillStyle = "#111827";
 
   ctx.font =
     "bold 48px Arial";
 
   ctx.fillText(
-    current.event.name,
+    "CREW READY",
     70,
-    80
+    115
   );
 
 
+  // Event name
   ctx.font =
-    "25px Arial";
+    "bold 38px Arial";
 
   ctx.fillText(
-    formatDate(
-      current.event.date
-    ) +
+    current.event.name,
+    70,
+    175
+  );
+
+
+  // Event info
+  ctx.font =
+    "23px Arial";
+
+  ctx.fillText(
+    formatDate(current.event.date) +
     " • " +
     current.event.time,
     70,
-    125
+    215
   );
-
 
   ctx.fillText(
     current.event.location,
     70,
-    165
+    250
   );
 
 
-  let y = 235;
+  // Crew list
+  let y = 325;
 
+  current.crew.forEach(person => {
 
-  current.crew.forEach(
-    person => {
-
-      ctx.fillStyle =
-        person.status === "ready"
+    ctx.fillStyle =
+      person.status === "ready"
         ? "#16a34a"
         : person.status === "no"
         ? "#dc2626"
         : "#6b7280";
 
 
-      ctx.beginPath();
+    ctx.beginPath();
 
-      ctx.arc(
-        85,
-        y - 8,
-        10,
-        0,
-        Math.PI * 2
-      );
+    ctx.arc(
+      85,
+      y - 8,
+      10,
+      0,
+      Math.PI * 2
+    );
 
-      ctx.fill();
-
-
-      ctx.fillStyle =
-        "#111827";
-
-      ctx.font =
-        "bold 29px Arial";
-
-      ctx.fillText(
-        person.name,
-        115,
-        y
-      );
+    ctx.fill();
 
 
-      ctx.font =
-        "25px Arial";
+    ctx.fillStyle =
+      "#111827";
 
-      ctx.fillText(
-        person.status === "ready"
+    ctx.font =
+      "bold 29px Arial";
+
+    ctx.fillText(
+      person.name,
+      115,
+      y
+    );
+
+
+    ctx.font =
+      "25px Arial";
+
+    ctx.fillText(
+      person.status === "ready"
         ? "READY"
         : person.status === "no"
         ? "TIDAK"
         : "BELUM JAWAB",
-        410,
-        y
-      );
+      410,
+      y
+    );
 
 
-      y += 75;
+    y += 65;
 
-    }
-  );
+  });
 
+
+  // Summary
+  const readyCount =
+    current.crew.filter(
+      person => person.status === "ready"
+    ).length;
+
+  const noCount =
+    current.crew.filter(
+      person => person.status === "no"
+    ).length;
+
+  const pendingCount =
+    current.crew.filter(
+      person => !person.status
+    ).length;
+
+
+  ctx.fillStyle =
+    "#111827";
 
   ctx.font =
-    "bold 28px Arial";
+    "bold 27px Arial";
 
   ctx.fillText(
     "READY " +
-    ready.textContent +
+    readyCount +
     " • TIDAK " +
-    no.textContent +
+    noCount +
     " • BELUM JAWAB " +
-    pending.textContent,
+    pendingCount,
     70,
-    720
+    755
   );
 
 
+  // Download
   const link =
     document.createElement("a");
 
@@ -969,6 +1336,10 @@ function exportJpeg() {
 
 }
 
+
+// =========================================
+// INITIAL LOAD
+// =========================================
 
 load();
 
