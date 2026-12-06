@@ -615,7 +615,7 @@ const ADMIN_HTML = `
 <title>MAGICAL PROJECT - CREW READY</title>
 
 <style>
-\${CSS}
+${CSS}
 </style>
 
 </head>
