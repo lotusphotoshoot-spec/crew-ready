@@ -440,7 +440,9 @@ button {
 }
 
 .ready.selected {
-  outline: 3px solid #22c55e;
+  background: #16a34a;
+  color: white;
+  box-shadow: 0 0 0 3px #bbf7d0;
 }
 
 .no {
@@ -449,7 +451,9 @@ button {
 }
 
 .no.selected {
-  outline: 3px solid #ef4444;
+  background: #dc2626;
+  color: white;
+  box-shadow: 0 0 0 3px #fecaca;
 }
 
 .person {
