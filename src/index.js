@@ -15,6 +15,19 @@ export default {
       }
 
       const id = crypto.randomUUID().replaceAll("-", "").slice(0, 10);
+
+      const masterStub = env.CREW_POLL.getByName("MASTER");
+      const masterResponse = await masterStub.fetch(
+        "https://internal/master/data"
+      );
+
+      const masterData = await masterResponse.json();
+
+      const masterCrew =
+        Array.isArray(masterData.crew) && masterData.crew.length
+          ? masterData.crew
+          : CREW;
+
       const stub = env.CREW_POLL.getByName(id);
 
       await stub.fetch("https://internal/init", {
@@ -28,13 +41,39 @@ export default {
             date: String(body.date),
             time: String(body.time),
             location: String(body.location)
-          }
+          },
+          crew: masterCrew.map(name => ({
+            name,
+            status: null
+          }))
         })
       });
 
       return json({
         id,
         url: new URL("/e/" + id, url.origin).toString()
+      });
+    }
+
+    // =========================================
+    // API MASTER CREW
+    // =========================================
+    if (url.pathname === "/api/crew" && request.method === "GET") {
+      const stub = env.CREW_POLL.getByName("MASTER");
+      return stub.fetch("https://internal/master/data");
+    }
+
+    if (url.pathname === "/api/crew" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+
+      const stub = env.CREW_POLL.getByName("MASTER");
+
+      return stub.fetch("https://internal/master/update", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify(body)
       });
     }
 
@@ -46,23 +85,23 @@ export default {
     );
 
     if (api) {
-  const stub = env.CREW_POLL.getByName(api[1]);
+      const stub = env.CREW_POLL.getByName(api[1]);
 
-  const forwardRequest = new Request(
-    "https://internal/" + api[2],
-    {
-      method: request.method,
-      headers: request.headers,
-      body:
-        request.method === "GET" ||
-        request.method === "HEAD"
-          ? undefined
-          : request.body
+      const forwardRequest = new Request(
+        "https://internal/" + api[2],
+        {
+          method: request.method,
+          headers: request.headers,
+          body:
+            request.method === "GET" ||
+            request.method === "HEAD"
+              ? undefined
+              : request.body
+        }
+      );
+
+      return stub.fetch(forwardRequest);
     }
-  );
-
-  return stub.fetch(forwardRequest);
-}
 
     // =========================================
     // HALAMAN POLLING CREW
@@ -100,29 +139,95 @@ export class CrewPoll {
     const url = new URL(request.url);
 
     // -----------------------------------------
+    // MASTER CREW
+    // -----------------------------------------
+    if (url.pathname === "/master/data") {
+      const crew =
+        (await this.storage.get("masterCrew")) ||
+        CREW;
+
+      return json({ crew });
+    }
+
+    if (
+      url.pathname === "/master/update" &&
+      request.method === "POST"
+    ) {
+      const body = await request
+        .json()
+        .catch(() => ({}));
+
+      let crew = Array.isArray(body.crew)
+        ? body.crew
+        : [];
+
+      crew = crew
+        .map(name => String(name).trim())
+        .filter(Boolean)
+        .filter(
+          (name, i, list) =>
+            list.indexOf(name) === i
+        );
+
+      if (!crew.length) {
+        return json(
+          {
+            error: "Minimal harus ada 1 nama kru."
+          },
+          400
+        );
+      }
+
+      await this.storage.put(
+        "masterCrew",
+        crew
+      );
+
+      return json({
+        ok: true,
+        crew
+      });
+    }
+
+    // -----------------------------------------
     // INISIALISASI EVENT
     // -----------------------------------------
-    if (url.pathname === "/init" && request.method === "POST") {
+    if (
+      url.pathname === "/init" &&
+      request.method === "POST"
+    ) {
       const body = await request.json();
 
-      await this.storage.put("event", body.event);
+      await this.storage.put(
+        "event",
+        body.event
+      );
+
+      const eventCrew =
+        Array.isArray(body.crew) &&
+        body.crew.length
+          ? body.crew
+          : CREW.map(name => ({
+              name,
+              status: null
+            }));
 
       await this.storage.put(
         "crew",
-        CREW.map(name => ({
-          name,
-          status: null
-        }))
+        eventCrew
       );
 
-      return json({ ok: true });
+      return json({
+        ok: true
+      });
     }
 
     // -----------------------------------------
     // AMBIL DATA POLLING
     // -----------------------------------------
     if (url.pathname === "/data") {
-      const event = await this.storage.get("event");
+      const event =
+        await this.storage.get("event");
 
       if (!event) {
         return json(
@@ -157,8 +262,17 @@ export class CrewPoll {
         .json()
         .catch(() => ({}));
 
+      const crew =
+        (await this.storage.get("crew")) ||
+        CREW.map(name => ({
+          name,
+          status: null
+        }));
+
       if (
-        !CREW.includes(body.name) ||
+        !crew.some(
+          person => person.name === body.name
+        ) ||
         !["ready", "no"].includes(body.status)
       ) {
         return json(
@@ -168,13 +282,6 @@ export class CrewPoll {
           400
         );
       }
-
-      const crew =
-        (await this.storage.get("crew")) ||
-        CREW.map(name => ({
-          name,
-          status: null
-        }));
 
       const updated = crew.map(person => {
         if (person.name === body.name) {
@@ -187,7 +294,10 @@ export class CrewPoll {
         return person;
       });
 
-      await this.storage.put("crew", updated);
+      await this.storage.put(
+        "crew",
+        updated
+      );
 
       return json({
         ok: true
@@ -214,7 +324,8 @@ function json(data, status = 200) {
     {
       status,
       headers: {
-        "content-type": "application/json; charset=UTF-8",
+        "content-type":
+          "application/json; charset=UTF-8",
         "cache-control": "no-store"
       }
     }
@@ -504,7 +615,7 @@ const ADMIN_HTML = `
 <title>MAGICAL PROJECT - CREW READY</title>
 
 <style>
-${CSS}
+\${CSS}
 </style>
 
 </head>
@@ -577,31 +688,280 @@ ${CSS}
 
   </div>
 
+  <div class="card">
+    <h1 style="font-size:22px;">👥 Kelola Crew</h1>
+
+    <p>
+      Daftar ini dipakai otomatis saat membuat event baru.
+    </p>
+
+    <div
+      id="crewAdminList"
+      class="loading"
+    >
+      Memuat daftar crew...
+    </div>
+
+    <div
+      style="display:flex;gap:8px;margin-top:12px;"
+    >
+      <input
+        id="newCrewName"
+        placeholder="Nama kru baru"
+        autocomplete="off"
+      >
+
+      <button
+        style="background:#111827;color:white;white-space:nowrap;"
+        onclick="addCrew()"
+      >
+        TAMBAH
+      </button>
+    </div>
+
+  </div>
+
 </main>
 
 <script>
 
 let pollUrl = "";
 
+let masterCrew = [];
+
+
+// =========================================
+// LOAD MASTER CREW
+// =========================================
+
+async function loadCrewAdmin() {
+
+  const list =
+    document.getElementById("crewAdminList");
+
+  try {
+
+    const response =
+      await fetch("/api/crew");
+
+    const data =
+      await response.json();
+
+    masterCrew =
+      data.crew || [];
+
+    list.innerHTML =
+      masterCrew
+        .map((name, index) =>
+          '<div class="person">' +
+          '<div class="name">' +
+          (index + 1) +
+          '. ' +
+          escapeHtml(name) +
+          '</div>' +
+
+          '<button class="no" onclick="removeCrew(' +
+          JSON.stringify(name) +
+          ')">' +
+          'HAPUS' +
+          '</button>' +
+
+          '</div>'
+        )
+        .join("");
+
+  } catch {
+
+    list.innerHTML =
+      '<div style="color:#b42318;font-weight:700;">' +
+      'Gagal memuat daftar crew.' +
+      '</div>';
+
+  }
+
+}
+
+
+// =========================================
+// SAVE MASTER CREW
+// =========================================
+
+async function saveCrew() {
+
+  const response =
+    await fetch("/api/crew", {
+
+      method: "POST",
+
+      headers: {
+        "content-type":
+          "application/json"
+      },
+
+      body:
+        JSON.stringify({
+          crew: masterCrew
+        })
+
+    });
+
+  const data =
+    await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.error ||
+      "Gagal menyimpan daftar crew."
+    );
+  }
+
+  masterCrew =
+    data.crew;
+
+  await loadCrewAdmin();
+
+}
+
+
+// =========================================
+// TAMBAH CREW
+// =========================================
+
+async function addCrew() {
+
+  const input =
+    document.getElementById(
+      "newCrewName"
+    );
+
+  const name =
+    input.value.trim();
+
+  if (!name) {
+    return alert(
+      "Masukkan nama kru."
+    );
+  }
+
+  if (
+    masterCrew.some(
+      person =>
+        person.toLowerCase() ===
+        name.toLowerCase()
+    )
+  ) {
+    return alert(
+      "Nama kru sudah ada."
+    );
+  }
+
+  masterCrew.push(name);
+
+  try {
+
+    await saveCrew();
+
+    input.value = "";
+
+  } catch (error) {
+
+    masterCrew.pop();
+
+    alert(error.message);
+
+  }
+
+}
+
+
+// =========================================
+// HAPUS CREW
+// =========================================
+
+async function removeCrew(name) {
+
+  if (masterCrew.length <= 1) {
+
+    return alert(
+      "Minimal harus ada 1 nama kru."
+    );
+
+  }
+
+  if (
+    !confirm(
+      "Hapus " +
+      name +
+      " dari daftar crew aktif?"
+    )
+  ) {
+    return;
+  }
+
+  const oldCrew =
+    [...masterCrew];
+
+  masterCrew =
+    masterCrew.filter(
+      person => person !== name
+    );
+
+  try {
+
+    await saveCrew();
+
+  } catch (error) {
+
+    masterCrew =
+      oldCrew;
+
+    alert(
+      error.message
+    );
+
+  }
+
+}
+
+
+// =========================================
+// BUAT POLLING
+// =========================================
+
 async function createPolling() {
 
   const eventName =
-    document.getElementById("eventName").value.trim();
+    document
+      .getElementById("eventName")
+      .value
+      .trim();
 
   const eventDate =
-    document.getElementById("eventDate").value;
+    document
+      .getElementById("eventDate")
+      .value;
 
   const eventTime =
-    document.getElementById("eventTime").value.trim();
+    document
+      .getElementById("eventTime")
+      .value
+      .trim();
 
   const eventLocation =
-    document.getElementById("eventLocation").value.trim();
+    document
+      .getElementById("eventLocation")
+      .value
+      .trim();
 
   const result =
-    document.getElementById("result");
+    document.getElementById(
+      "result"
+    );
 
   const button =
-    document.getElementById("createButton");
+    document.getElementById(
+      "createButton"
+    );
 
   if (
     !eventName ||
@@ -609,60 +969,90 @@ async function createPolling() {
     !eventTime ||
     !eventLocation
   ) {
-    alert("Lengkapi semua data event.");
+
+    alert(
+      "Lengkapi semua data event."
+    );
+
     return;
+
   }
 
   button.disabled = true;
-  button.textContent = "MEMBUAT POLLING...";
+
+  button.textContent =
+    "MEMBUAT POLLING...";
 
   result.innerHTML = "";
 
   try {
 
-    const response = await fetch(
-      "/api/create",
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json"
-        },
-        body: JSON.stringify({
-          name: eventName,
-          date: eventDate,
-          time: eventTime,
-          location: eventLocation
-        })
-      }
-    );
+    const response =
+      await fetch(
+        "/api/create",
+        {
+          method: "POST",
 
-    const data = await response.json();
+          headers: {
+            "content-type":
+              "application/json"
+          },
 
-    if (!response.ok || !data.url) {
-      throw new Error(
-        data.error || "Gagal membuat polling."
+          body:
+            JSON.stringify({
+              name: eventName,
+              date: eventDate,
+              time: eventTime,
+              location: eventLocation
+            })
+        }
       );
+
+    const data =
+      await response.json();
+
+    if (
+      !response.ok ||
+      !data.url
+    ) {
+
+      throw new Error(
+        data.error ||
+        "Gagal membuat polling."
+      );
+
     }
 
-    pollUrl = data.url;
+    pollUrl =
+      data.url;
 
     const whatsappText =
       "MAGICAL PROJECT - CREW READY\\n\\n" +
       eventName + "\\n" +
-      "📅 " + formatDate(eventDate) + "\\n" +
-      "🕐 " + eventTime + "\\n" +
-      "📍 " + eventLocation + "\\n\\n" +
+      "📅 " +
+      formatDate(eventDate) +
+      "\\n" +
+      "🕐 " +
+      eventTime +
+      "\\n" +
+      "📍 " +
+      eventLocation +
+      "\\n\\n" +
       "Silakan isi ketersediaan crew di link berikut:\\n" +
       data.url;
 
     const whatsappUrl =
       "https://wa.me/?text=" +
-      encodeURIComponent(whatsappText);
+      encodeURIComponent(
+        whatsappText
+      );
 
     result.innerHTML = \`
       <div class="ok">
 
-        <b>Polling berhasil dibuat! 🎉</b>
+        <b>
+          Polling berhasil dibuat! 🎉
+        </b>
 
         <br><br>
 
@@ -713,11 +1103,18 @@ async function createPolling() {
   } finally {
 
     button.disabled = false;
-    button.textContent = "BUAT POLLING";
+
+    button.textContent =
+      "BUAT POLLING";
 
   }
+
 }
 
+
+// =========================================
+// COPY LINK
+// =========================================
 
 async function copyLink() {
 
@@ -725,9 +1122,12 @@ async function copyLink() {
 
   try {
 
-    await navigator.clipboard.writeText(pollUrl);
+    await navigator.clipboard
+      .writeText(pollUrl);
 
-    alert("Link berhasil disalin!");
+    alert(
+      "Link berhasil disalin!"
+    );
 
   } catch {
 
@@ -737,8 +1137,13 @@ async function copyLink() {
     );
 
   }
+
 }
 
+
+// =========================================
+// FORMAT TANGGAL
+// =========================================
 
 function formatDate(value) {
 
@@ -756,6 +1161,10 @@ function formatDate(value) {
 }
 
 
+// =========================================
+// SECURITY
+// =========================================
+
 function escapeHtml(value) {
 
   return String(value)
@@ -771,6 +1180,9 @@ function escapeHtml(value) {
     );
 
 }
+
+
+loadCrewAdmin();
 
 </script>
 
@@ -799,7 +1211,7 @@ const APP_HTML = `
 <title>MAGICAL PROJECT - CREW READY</title>
 
 <style>
-${CSS}
+\${CSS}
 </style>
 
 </head>
@@ -811,8 +1223,13 @@ ${CSS}
   <div class="card">
 
     <div class="brand">
-      <div class="brand-main">MAGICAL PROJECT</div>
-      <div class="brand-title">CREW READY</div>
+      <div class="brand-main">
+        MAGICAL PROJECT
+      </div>
+
+      <div class="brand-title">
+        CREW READY
+      </div>
     </div>
 
     <h1 id="title">
@@ -835,6 +1252,7 @@ ${CSS}
 
       <div class="stat">
         <b id="ready">0</b>
+
         <span class="small">
           READY
         </span>
@@ -842,6 +1260,7 @@ ${CSS}
 
       <div class="stat">
         <b id="no">0</b>
+
         <span class="small">
           TIDAK
         </span>
@@ -849,6 +1268,7 @@ ${CSS}
 
       <div class="stat">
         <b id="pending">0</b>
+
         <span class="small">
           BELUM JAWAB
         </span>
@@ -857,9 +1277,11 @@ ${CSS}
     </div>
 
     <div id="list">
+
       <div class="loading">
         Memuat crew...
       </div>
+
     </div>
 
   </div>
@@ -913,45 +1335,68 @@ async function load() {
     const data =
       await response.json();
 
-    if (!response.ok || data.error) {
+    if (
+      !response.ok ||
+      data.error
+    ) {
 
       document.body.innerHTML =
         \`
         <main class="wrap">
+
           <div class="card">
+
             <div class="brand">
+
               <div class="brand-main">
                 MAGICAL PROJECT
               </div>
+
               <div class="brand-title">
                 CREW READY
               </div>
+
             </div>
 
-            <h1>Event tidak ditemukan</h1>
+            <h1>
+              Event tidak ditemukan
+            </h1>
 
             <p>
               Link polling mungkin sudah tidak valid.
             </p>
+
           </div>
+
         </main>
         \`;
 
       return;
+
     }
 
     current = data;
 
-    document.getElementById("title").textContent =
+    document
+      .getElementById("title")
+      .textContent =
       data.event.name;
 
-    document.getElementById("details").innerHTML =
+    document
+      .getElementById("details")
+      .innerHTML =
       "📅 " +
-      formatDate(data.event.date) +
+      formatDate(
+        data.event.date
+      ) +
       "<br>🕐 " +
-      escapeHtml(data.event.time) +
+      escapeHtml(
+        data.event.time
+      ) +
       "<br>📍 " +
-      escapeHtml(data.event.location);
+      escapeHtml(
+        data.event.location
+      );
 
 
     const count = {
@@ -961,27 +1406,38 @@ async function load() {
     };
 
 
-    data.crew.forEach(person => {
+    data.crew.forEach(
+      person => {
 
-      const status =
-        person.status || "pending";
+        const status =
+          person.status ||
+          "pending";
 
-      count[status]++;
+        count[status]++;
 
-    });
+      }
+    );
 
 
-    document.getElementById("ready").textContent =
+    document
+      .getElementById("ready")
+      .textContent =
       count.ready;
 
-    document.getElementById("no").textContent =
+    document
+      .getElementById("no")
+      .textContent =
       count.no;
 
-    document.getElementById("pending").textContent =
+    document
+      .getElementById("pending")
+      .textContent =
       count.pending;
 
 
-    document.getElementById("list").innerHTML =
+    document
+      .getElementById("list")
+      .innerHTML =
       data.crew
         .map(person => {
 
@@ -1002,6 +1458,7 @@ async function load() {
               ? "red"
               : "";
 
+
           return \`
 
             <div class="person">
@@ -1012,7 +1469,9 @@ async function load() {
                   class="dot \${dotClass}"
                 ></span>
 
-                \${escapeHtml(person.name)}
+                \${escapeHtml(
+                  person.name
+                )}
 
               </div>
 
@@ -1056,7 +1515,10 @@ async function load() {
 // VOTE
 // =========================================
 
-async function vote(name, status) {
+async function vote(
+  name,
+  status
+) {
 
   try {
 
@@ -1066,13 +1528,17 @@ async function vote(name, status) {
       "/vote",
       {
         method: "POST",
+
         headers: {
-          "content-type": "application/json"
+          "content-type":
+            "application/json"
         },
-        body: JSON.stringify({
-          name,
-          status
-        })
+
+        body:
+          JSON.stringify({
+            name,
+            status
+          })
       }
     );
 
@@ -1131,7 +1597,9 @@ function escapeHtml(value) {
 
 
 function escapeJs(value) {
-  return JSON.stringify(String(value)).slice(1, -1);
+  return JSON.stringify(
+    String(value)
+  ).slice(1, -1);
 }
 
 
@@ -1142,12 +1610,19 @@ function escapeJs(value) {
 function exportJpeg() {
 
   if (!current) {
-    alert("Data belum selesai dimuat.");
+
+    alert(
+      "Data belum selesai dimuat."
+    );
+
     return;
+
   }
 
   const canvas =
-    document.getElementById("canvas");
+    document.getElementById(
+      "canvas"
+    );
 
   const ctx =
     canvas.getContext("2d");
@@ -1157,7 +1632,9 @@ function exportJpeg() {
 
 
   // Background
-  ctx.fillStyle = "#ffffff";
+
+  ctx.fillStyle =
+    "#ffffff";
 
   ctx.fillRect(
     0,
@@ -1168,7 +1645,9 @@ function exportJpeg() {
 
 
   // Brand
-  ctx.fillStyle = "#667085";
+
+  ctx.fillStyle =
+    "#667085";
 
   ctx.font =
     "bold 22px Arial";
@@ -1180,7 +1659,8 @@ function exportJpeg() {
   );
 
 
-  ctx.fillStyle = "#111827";
+  ctx.fillStyle =
+    "#111827";
 
   ctx.font =
     "bold 48px Arial";
@@ -1193,6 +1673,7 @@ function exportJpeg() {
 
 
   // Event name
+
   ctx.font =
     "bold 38px Arial";
 
@@ -1204,11 +1685,14 @@ function exportJpeg() {
 
 
   // Event info
+
   ctx.font =
     "23px Arial";
 
   ctx.fillText(
-    formatDate(current.event.date) +
+    formatDate(
+      current.event.date
+    ) +
     " • " +
     current.event.time,
     70,
@@ -1223,77 +1707,84 @@ function exportJpeg() {
 
 
   // Crew list
+
   let y = 325;
 
-  current.crew.forEach(person => {
+  current.crew.forEach(
+    person => {
 
-    ctx.fillStyle =
-      person.status === "ready"
-        ? "#16a34a"
-        : person.status === "no"
-        ? "#dc2626"
-        : "#6b7280";
-
-
-    ctx.beginPath();
-
-    ctx.arc(
-      85,
-      y - 8,
-      10,
-      0,
-      Math.PI * 2
-    );
-
-    ctx.fill();
+      ctx.fillStyle =
+        person.status === "ready"
+          ? "#16a34a"
+          : person.status === "no"
+          ? "#dc2626"
+          : "#6b7280";
 
 
-    ctx.fillStyle =
-      "#111827";
+      ctx.beginPath();
 
-    ctx.font =
-      "bold 29px Arial";
+      ctx.arc(
+        85,
+        y - 8,
+        10,
+        0,
+        Math.PI * 2
+      );
 
-    ctx.fillText(
-      person.name,
-      115,
-      y
-    );
-
-
-    ctx.font =
-      "25px Arial";
-
-    ctx.fillText(
-      person.status === "ready"
-        ? "READY"
-        : person.status === "no"
-        ? "TIDAK"
-        : "BELUM JAWAB",
-      410,
-      y
-    );
+      ctx.fill();
 
 
-    y += 65;
+      ctx.fillStyle =
+        "#111827";
 
-  });
+      ctx.font =
+        "bold 29px Arial";
+
+      ctx.fillText(
+        person.name,
+        115,
+        y
+      );
+
+
+      ctx.font =
+        "25px Arial";
+
+      ctx.fillText(
+        person.status === "ready"
+          ? "READY"
+          : person.status === "no"
+          ? "TIDAK"
+          : "BELUM JAWAB",
+        410,
+        y
+      );
+
+
+      y += 65;
+
+    }
+  );
 
 
   // Summary
+
   const readyCount =
     current.crew.filter(
-      person => person.status === "ready"
+      person =>
+        person.status === "ready"
     ).length;
 
   const noCount =
     current.crew.filter(
-      person => person.status === "no"
+      person =>
+        person.status === "no"
     ).length;
 
   const pendingCount =
     current.crew.filter(
-      person => !person.status
+      person =>
+        !person.status
     ).length;
 
 
@@ -1316,6 +1807,7 @@ function exportJpeg() {
 
 
   // Download
+
   const link =
     document.createElement("a");
 
