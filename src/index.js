@@ -46,15 +46,23 @@ export default {
     );
 
     if (api) {
-      const stub = env.CREW_POLL.getByName(api[1]);
+  const stub = env.CREW_POLL.getByName(api[1]);
 
-      return stub.fetch(
-        new Request(
-          "https://internal/" + api[2],
-          request
-        )
-      );
+  const forwardRequest = new Request(
+    "https://internal/" + api[2],
+    {
+      method: request.method,
+      headers: request.headers,
+      body:
+        request.method === "GET" ||
+        request.method === "HEAD"
+          ? undefined
+          : request.body
     }
+  );
+
+  return stub.fetch(forwardRequest);
+}
 
     // =========================================
     // HALAMAN POLLING CREW
