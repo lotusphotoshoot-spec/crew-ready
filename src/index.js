@@ -1211,7 +1211,7 @@ const APP_HTML = `
 <title>MAGICAL PROJECT - CREW READY</title>
 
 <style>
-\${CSS}
+${CSS}
 </style>
 
 </head>
