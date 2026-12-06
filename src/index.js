@@ -1131,17 +1131,8 @@ function escapeHtml(value) {
 
 
 function escapeJs(value) {
-
-  return String(value)
-    .replace(
-      /\\/g,
-      "\\\\"
-    )
-    .replace(
-      /'/g,
-      "\\'"
-    );
-
+  return JSON.stringify(String(value)).slice(1, -1);
+}
 }
 
 
