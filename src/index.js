@@ -1133,7 +1133,6 @@ function escapeHtml(value) {
 function escapeJs(value) {
   return JSON.stringify(String(value)).slice(1, -1);
 }
-}
 
 
 // =========================================
