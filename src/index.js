@@ -10,6 +10,15 @@ export default {
     if (url.pathname === "/api/create" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
 
+      const token = String(body.token || "").trim();
+const claims = (await this.storage.get("claims")) || {};
+
+if (!token || claims[body.name] !== token) {
+  return json({
+    error: "Silakan login dengan nama kamu terlebih dahulu."
+  }, 403);
+}
+
       if (!body.name || !body.date || !body.time || !body.location) {
         return json({ error: "Data event belum lengkap." }, 400);
       }
@@ -81,8 +90,8 @@ export default {
     // API POLLING
     // =========================================
     const api = url.pathname.match(
-      /^\/api\/event\/([a-zA-Z0-9]+)\/(data|vote)$/
-    );
+  /^\/api\/event\/([a-zA-Z0-9]+)\/(data|claim|vote)$/
+);
 
     if (api) {
       const stub = env.CREW_POLL.getByName(api[1]);
@@ -212,14 +221,9 @@ export class CrewPoll {
               status: null
             }));
 
-      await this.storage.put(
-        "crew",
-        eventCrew
-      );
-
-      return json({
-        ok: true
-      });
+      await this.storage.put("crew", eventCrew);
+await this.storage.put("claims", {});
+return json({ ok: true });
     }
 
     // -----------------------------------------
@@ -254,6 +258,51 @@ export class CrewPoll {
     // -----------------------------------------
     // SIMPAN JAWABAN CREW
     // -----------------------------------------
+    if (url.pathname === "/claim" && request.method === "POST") {
+  const body = await request.json().catch(() => ({}));
+  const name = String(body.name || "").trim();
+  const token = String(body.token || "").trim();
+
+  if (!name || !token) {
+    return json({ error: "Login tidak valid." }, 400);
+  }
+
+  const crew =
+    (await this.storage.get("crew")) ||
+    CREW.map(name => ({ name, status: null }));
+
+  if (!crew.some(person => person.name === name)) {
+    return json({ error: "Nama crew tidak ditemukan." }, 400);
+  }
+
+  const claims = (await this.storage.get("claims")) || {};
+
+  if (claims[name] && claims[name] !== token) {
+    return json({
+      error: "Nama ini sudah login di perangkat lain."
+    }, 409);
+  }
+
+  for (const [claimedName, claimedToken] of Object.entries(claims)) {
+    if (claimedToken === token && claimedName !== name) {
+      return json({
+        error: "Perangkat ini sudah terhubung ke nama lain."
+      }, 409);
+    }
+  }
+
+  claims[name] = token;
+  await this.storage.put("claims", claims);
+
+  const person = crew.find(item => item.name === name);
+
+  return json({
+    ok: true,
+    name,
+    status: person?.status || null
+  });
+}
+    
     if (
       url.pathname === "/vote" &&
       request.method === "POST"
@@ -269,18 +318,20 @@ export class CrewPoll {
           status: null
         }));
 
-      if (
-        !crew.some(
-          person => person.name === body.name
-        ) ||
-        !["ready", "no"].includes(body.status)
-      ) {
-        return json(
-          {
-            error: "Vote tidak valid."
-          },
-          400
-        );
+      const person = crew.find(person => person.name === body.name);
+
+if (
+  !person ||
+  !["ready", "no"].includes(body.status)
+) {
+  return json({ error: "Vote tidak valid." }, 400);
+}
+
+if (person.status) {
+  return json({
+    error: "Status sudah terkunci. Hubungi admin jika ingin mengubahnya."
+  }, 409);
+}
       }
 
       const updated = crew.map(person => {
